@@ -14,7 +14,8 @@ public class Dtos {
     public record Product(String id, String name, String brand, String category, String imageUrl,
                           Quantity quantity, String variant, String description, List<Offer> offers) {}
     public record SearchResponse(boolean demo, String query, String normalizedQuery, int resultCount,
-                                 List<Product> products, String locationLabel) {}
+                                 List<Product> products, String locationLabel, String dataSource,
+                                 String status, String statusMessage) {}
     public record ProviderStatus(String id, String name, String status, String capabilities,
                                  Instant lastSuccessfulSync, String lastError) {}
     public record Location(String id, String label, String pinCode, String city) {}
@@ -23,5 +24,5 @@ public class Dtos {
     public record ShoppingListItem(String id, String productId, String name, int quantity, String preferredBrand) {}
     public record BasketOption(String strategy, String platform, BigDecimal subtotal,
                                BigDecimal fees, BigDecimal estimatedTotal, boolean complete,
-                               List<String> unavailableItems) {}
+                               List<String> unavailableItems, boolean demo) {}
 }

@@ -12,6 +12,7 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import com.pricekhoj.domain.Dtos.BasketOption;
 import com.pricekhoj.domain.Dtos.Offer;
 import com.pricekhoj.domain.Dtos.Product;
 import com.pricekhoj.domain.Dtos.ProviderStatus;
@@ -24,14 +25,52 @@ public class ProductService {
 
     public SearchResponse search(String query, String location) {
         String normalized = normalize(query);
-        List<Product> products = catalog().stream().filter(p -> matches(normalized, p)).toList();
-        if (products.isEmpty()) products = catalog().stream().filter(p -> broadMatches(normalized, p)).toList();
+        List<Product> products = demoEnabled ? findDemoProducts(normalized) : List.of();
+        String dataSource = demoEnabled ? "DEVELOPMENT_FIXTURE" : "NONE";
+        String status = !demoEnabled ? "NO_AUTHORIZED_PROVIDER_DATA"
+            : products.isEmpty() ? "NO_DEMO_MATCHES" : "DEMO_RESULTS";
+        String statusMessage = !demoEnabled
+            ? "No authorized provider integration is configured. Prices, stock, and delivery estimates are unavailable."
+            : products.isEmpty() ? "No products in the development sample catalog match this search."
+            : "Results contain development fixtures, not live marketplace data.";
         return new SearchResponse(demoEnabled, query, normalized, products.size(), products,
-            location == null || location.isBlank() ? "Location not set — availability unverified" : location);
+            location == null || location.isBlank() ? "Location not set — availability unverified" : location,
+            dataSource, status, statusMessage);
     }
 
     public Optional<Product> product(String id) {
+        if (!demoEnabled) return Optional.empty();
         return catalog().stream().filter(p -> p.id().equals(id)).findFirst();
+    }
+
+    public List<String> suggestions(String query) {
+        if (!demoEnabled) return List.of();
+        String normalized = normalize(query);
+        return List.of("Mustard oil 1 litre", "Sarso ka tel", "Milk 1 litre", "Apples 1 kg",
+                "Basmati rice 1 kg", "Men’s shirt", "Smartphone 128 GB", "Kitchen utensil")
+            .stream()
+            .filter(value -> normalized.isEmpty() || normalize(value).contains(normalized)
+                || normalized.contains(normalize(value)))
+            .limit(6)
+            .toList();
+    }
+
+    public List<BasketOption> basketComparison() {
+        if (!demoEnabled) return List.of();
+        BigDecimal subtotal = new BigDecimal("522.00");
+        return List.of(
+            new BasketOption("single", "Blinkit", subtotal, new BigDecimal("20.00"),
+                subtotal.add(new BigDecimal("20.00")), false,
+                List.of("Apples — location-dependent availability"), true),
+            new BasketOption("split", "Mixed platforms", subtotal, new BigDecimal("60.00"),
+                subtotal.add(new BigDecimal("60.00")), false,
+                List.of("Delivery fees vary by delivery area"), true));
+    }
+
+    private List<Product> findDemoProducts(String normalized) {
+        List<Product> products = catalog().stream().filter(p -> matches(normalized, p)).toList();
+        if (products.isEmpty()) products = catalog().stream().filter(p -> broadMatches(normalized, p)).toList();
+        return products;
     }
 
     public String normalize(String q) {
@@ -95,12 +134,12 @@ public class ProductService {
 
     private Offer offerSearch(String id,String platform,String title,String brand,String variant,int amount,String unit,String url,Instant updated) {
         Quantity q=new Quantity(new BigDecimal(amount),unit);
-        return new Offer(id,platform,title,brand,variant,q,null,null,null,null,null,null,unit=="l"?"₹/litre":"₹/piece","Location dependent","Search required",url,"EXTERNAL_SEARCH_ONLY",updated,100,"Search on "+platform);
+        return new Offer(id,platform,title,brand,variant,q,null,null,null,null,null,null,unit.equals("l")?"₹/litre":"₹/piece","Location dependent","Search required",url,"DEMO_EXTERNAL_SEARCH_ONLY",updated,100,"Search on "+platform);
     }
 
     public List<ProviderStatus> providers() {
         Instant now=Instant.now();
-        return List.of(
+        List<ProviderStatus> statuses = new java.util.ArrayList<>(List.of(
             new ProviderStatus("amazon","Amazon India","EXTERNAL_SEARCH_ONLY","External product search only",null,"No authorized feed or credentials configured"),
             new ProviderStatus("flipkart","Flipkart","EXTERNAL_SEARCH_ONLY","External product search only",null,"No authorized affiliate feed configured"),
             new ProviderStatus("blinkit","Blinkit","EXTERNAL_SEARCH_ONLY","External product search only",null,"No authorized API configured"),
@@ -109,8 +148,12 @@ public class ProductService {
             new ProviderStatus("myntra","Myntra","EXTERNAL_SEARCH_ONLY","External product search only",null,"No authorized feed configured"),
             new ProviderStatus("ajio","AJIO","EXTERNAL_SEARCH_ONLY","External product search only",null,"No authorized feed configured"),
             new ProviderStatus("jiomart","JioMart","EXTERNAL_SEARCH_ONLY","External product search only",null,"No authorized feed configured"),
-            new ProviderStatus("bigbasket","BigBasket / BB Now","EXTERNAL_SEARCH_ONLY","External product search only",null,"No authorized feed configured"),
-            new ProviderStatus("demo","Development Fixture Provider","DEMO","Clearly labeled sample catalog and observations",now,null)
-        );
+            new ProviderStatus("bigbasket","BigBasket / BB Now","EXTERNAL_SEARCH_ONLY","External product search only",null,"No authorized feed configured")
+        ));
+        if (demoEnabled) {
+            statuses.add(new ProviderStatus("demo","Development Fixture Provider","DEMO",
+                "Clearly labeled sample catalog and observations",now,null));
+        }
+        return List.copyOf(statuses);
     }
 }

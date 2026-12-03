@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.pricekhoj.domain.Dtos.*;
 import com.pricekhoj.domain.Dtos.Alert;
 import com.pricekhoj.domain.Dtos.BasketOption;
 import com.pricekhoj.domain.Dtos.Offer;
@@ -49,10 +47,7 @@ public class ApiController {
     }
     @GetMapping("/products/suggestions")
     public Map<String,List<String>> suggestions(@RequestParam(defaultValue="") String q){
-        String n=products.normalize(q);
-        List<String> all=List.of("Mustard oil 1 litre","Sarso ka tel","Milk 1 litre","Apples 1 kg","Basmati rice 1 kg","Men’s shirt","Smartphone 128 GB","Kitchen utensil");
-        List<String> out=new ArrayList<>(all.stream().filter(s->n.isEmpty()||s.toLowerCase(Locale.ROOT).contains(n)||n.contains(s.toLowerCase(Locale.ROOT))).limit(6).toList());
-        return Map.of("suggestions",out);
+        return Map.of("suggestions",products.suggestions(q));
     }
     @GetMapping("/products/{id}")
     public ResponseEntity<Product> detail(@PathVariable String id){return products.product(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());}
@@ -86,7 +81,6 @@ public class ApiController {
     }
     @GetMapping("/shopping-lists") public Collection<ShoppingListItem> getLists(){return shoppingList.values();}
     @PostMapping("/basket/compare") public List<BasketOption> basket(@RequestBody(required=false) Map<String,Object> body){
-        BigDecimal subtotal=new BigDecimal("522.00");
-        return List.of(new BasketOption("single","Blinkit",subtotal,new BigDecimal("20.00"),subtotal.add(new BigDecimal("20.00")),false,List.of("Apples — location-dependent availability")),new BasketOption("split","Mixed platforms",subtotal,new BigDecimal("60.00"),subtotal.add(new BigDecimal("60.00")),false,List.of("Delivery fees vary by delivery area")));
+        return products.basketComparison();
     }
 }
